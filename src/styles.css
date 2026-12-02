@@ -167,6 +167,21 @@ button.chip {
   background: rgba(255, 255, 255, 0.06);
 }
 
+button.chip.tiny {
+  padding: 4px 8px;
+  font-size: 0.62rem;
+}
+
+.latent-body.collapsed {
+  max-height: 120px;
+  overflow: auto;
+}
+
+.latent-body.expanded {
+  max-height: 500px;
+  overflow: auto;
+}
+
 button.toggle.on {
   color: var(--amber);
   background: rgba(255, 178, 94, 0.14);

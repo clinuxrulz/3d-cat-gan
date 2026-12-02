@@ -13,7 +13,7 @@ import { createViewport, type Viewport } from "./render/viewport";
 
 const MODEL_SPEC = "./models_merged_pca/catgan.json";
 const MODEL_BIN = "./models_merged_pca/catgan.bin";
-const SLIDER_COUNT = 8;
+const TOTAL_DIMENSIONS = 128;
 
 interface Stats {
   triangles: number;
@@ -44,6 +44,7 @@ export function App() {
   const [colour, setColour] = createSignal(true);
   const [autoRotate, setAutoRotate] = createSignal(true);
   const [showAbout, setShowAbout] = createSignal(false);
+  const [latentExpanded, setLatentExpanded] = createSignal(false);
 
   const build = (z: Float32Array, note = ""): void => {
     if (generator === undefined || catView === undefined) return;
@@ -263,27 +264,38 @@ export function App() {
 
         <div class="latent">
           <div class="latent-head">
-            <span>latent, first eight dimensions</span>
+            <span>latent vector</span>
+            <button
+              class="chip ghost"
+              onClick={() => setLatentExpanded(!latentExpanded())}
+              title="expand/collapse all 128 dimensions"
+            >
+              {latentExpanded() ? "⌄ collapse" : "⌄ expand"}
+            </button>
             <span class="muted">{latent().length} total</span>
           </div>
-          <For each={Array.from({ length: SLIDER_COUNT }, (_, i) => i)}>
-            {(index) => (
-              <label class="slider">
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <input
-                  type="range"
-                  min="-3"
-                  max="3"
-                  step="0.01"
-                  value={latent()[index] ?? 0}
-                  onInput={(event) =>
-                    setDimension(index, Number(event.currentTarget.value))
-                  }
-                />
-                <output>{(latent()[index] ?? 0).toFixed(2)}</output>
-              </label>
-            )}
-          </For>
+          <div class={latentExpanded() ? "latent-body expanded" : "latent-body collapsed"}>
+            <For each={Array.from({ length: TOTAL_DIMENSIONS }, (_, i) => i)}>
+              {(index) => (
+                <label class="slider">
+                  <span>{String(index + 1).padStart(3, "0")}</span>
+                  <input
+                    type="range"
+                    min="-3"
+                    max="3"
+                    step="0.01"
+                    value={latent()[index] ?? 0}
+                    onInput={(event) =>
+                      setDimension(index, Number(event.currentTarget.value))
+                    }
+                  />
+                  <output>
+                    {(latent()[index] ?? 0).toFixed(2)}
+                  </output>
+                </label>
+              )}
+            </For>
+          </div>
         </div>
 
         <div class="row wrap">
