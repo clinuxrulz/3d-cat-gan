@@ -95,10 +95,81 @@ writes:
   by the app; useful for re-exporting or continued training, and ignored by
   `.gitignore` because it is large).
 
+### More cats
+
+Thirty cats are enough for the PCA toy but not for a honest full-field
+experiment. `training/fetch_models.py` builds a bigger catalog from two
+sources:
+
+- **Poly Pizza** — the original low-poly style, mostly CC0 / CC BY.
+- **Objaverse** — `codepawl/objaverse-clean-glb` for a quick CC0 / CC BY set,
+  or `allenai/objaverse` plus its LVIS annotations for the volume pull. The
+  LVIS `cat` + `kitten` categories contain 180 domestic cats; adding
+  `lion` / `tiger` / `cougar` makes 374 felines.
+
+```sh
+pnpm fetch:extra     # Poly Pizza + clean Objaverse + the original 30
+pnpm prepare:extra   # downloads the chosen GLBs, writes data/cats64_extra.npz
+pnpm train:full -- --data data/cats64_extra.npz
+```
+
+On Colab, the full Objaverse pull is the interesting one. It reads about
+0.6 GB of metadata shards once, then downloads only the models that pass the
+licence, face-count and name filters:
+
+```sh
+pnpm fetch:felines
+```
+
+The full run also writes `training/cat_models_objaverse.json`. Reviewing a few
+hundred titles by hand is the slow part; the checked-in
+`training/merge_catalogs.py` contains the exclusions found from the model
+thumbnails (dogs, avatars, props, scenes, humanoids, broken files). It merges
+the Poly/clean catalog with the curated Objaverse one and de-duplicates models
+that appear in both sets:
+
+```sh
+pnpm merge:catalogs
+pnpm prepare:merged  # writes data/cats64_merged.npz
+pnpm train -- --data data/cats64_merged.npz \
+  --out public/models_merged_pca \
+  --checkpoint training/checkpoints/catgan_merged_pca.pt \
+  --activation relu --rank-sdf 32 --rank-colour 16 \
+  --warmup 1500 --steps 4000
+```
+
+The current merged set has **107 baked cats in a 3.6 MB archive**. The
+PCA-coefficient GAN is still the one that produces recognisable cats; the
+107-cat checkpoint lives in `public/models_merged_pca/`. To inspect any
+checkpoint's samples as an occupancy sheet:
+
+```sh
+pnpm sample:full -- --checkpoint training/checkpoints/catgan_merged_pca.pt \
+  --out .scratch/samples.png --count 32
+```
+
+The full-field GAN is still an experiment. A plain supervised warm-up pairs a
+random latent with a random cat, whose MSE-optimal answer is the dataset mean,
+so run it without warm-up and with the variance-matching term:
+
+```sh
+pnpm train:full -- --data data/cats64_merged.npz \
+  --warmup 0 --sdf-output none --moment-weight 1.0 \
+  --checkpoint training/checkpoints/catgan_full.pt
+```
+
+It learns spread but not yet clean cat structure. Keep the PCA path for the
+app and treat the full-field run as research.
+
+The derived archive stays small: 30 cats are 1.2 MB, so 200–500 cats are
+roughly 8–20 MB. Keep that on Drive; the source GLBs are much larger. See
+`training/fetch_models.py --help` for `--max-faces`, `--include-big-cats`,
+`--objaverse-shards`, `--from-catalog` and the rest.
+
 Other scripts:
 
 ```sh
-pnpm train:full    # earlier full-field GAN experiment (slower, blob-prone)
+pnpm train:full    # full-field GAN experiment (needs --warmup 0 --sdf-output none)
 pnpm train:colab   # prepare + train in one step, for a Colab/CPU VM
 pnpm export:checkpoint -- --checkpoint ... --out-json ... --out-bin ...
 ```
@@ -118,8 +189,11 @@ src/
 training/
   glb.py                   small GLB parser
   prepare_data.py          GLB → SDF/colour archive
+  fetch_models.py          Poly Pizza / Objaverse catalog + downloader
+  merge_catalogs.py        curated extra + Objaverse catalog merge
   train_pca_gan.py         the PCA-coefficient GAN used by the app
   train_gan.py             full-field GAN experiment
+  sample_gan.py            checkpoint → occupancy contact sheet
   export_checkpoint.py     int8 manifest/binary writer
   colab_train.py           one-shot prepare + train script
   cat_models.json          the model list with licences
@@ -131,11 +205,14 @@ public/models/             browser checkpoint
 
 ## Dataset and licences
 
-The training models come from [Poly Pizza](https://poly.pizza): 27 under
-CC BY 3.0 and 3 under CC0. See [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md) for
-the full per-model list, authors and source links. The original `.glb` files are
-not redistributed; `data/cats64.npz` contains derived signed-distance and colour
-volumes.
+The original training models come from [Poly Pizza](https://poly.pizza): 27
+under CC BY 3.0 and 3 under CC0. See [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md)
+for the full per-model list, authors and source links. The optional extra sets
+come from Poly Pizza and [Objaverse](https://objaverse.allenai.org/); the
+downloader writes their per-model licences and authors to
+[`training/ATTRIBUTION_extra.md`](training/ATTRIBUTION_extra.md). The original
+`.glb` files are not redistributed; `data/cats64.npz` contains derived
+signed-distance and colour volumes.
 
 ## Verification note
 

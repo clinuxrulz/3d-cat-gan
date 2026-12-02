@@ -354,6 +354,30 @@ def main() -> None:
                 args.checkpoint,
             )
 
+    # Always save the final generator, even when --save-every is 0 or the step
+    # count is not a multiple of it. Sampling a run should never need a lucky
+    # checkpoint interval.
+    torch.save(
+        {
+            "kind": "pca",
+            "state_dict": generator.state_dict(),
+            "config": {
+                "latent": args.latent,
+                "hidden": args.hidden,
+                "rank_sdf": rank_sdf,
+                "rank_colour": rank_colour,
+                "resolution": 64,
+                "colour_resolution": 32,
+                "activation": args.activation,
+            },
+            "coefficients": {
+                "mean": real_mean.detach().cpu().numpy(),
+                "var": real_var.detach().cpu().numpy(),
+            },
+        },
+        args.checkpoint,
+    )
+
     info = {
         "steps": args.steps,
         "warmup": args.warmup,

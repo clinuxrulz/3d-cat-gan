@@ -35,11 +35,13 @@ class Generator(nn.Module):
         rank_colour: int = 16,
         resolution: int = 64,
         colour_resolution: int = 32,
+        sdf_output: str = "tanh",
     ) -> None:
         super().__init__()
         self.latent = latent
         self.resolution = resolution
         self.colour_resolution = colour_resolution
+        self.sdf_output = sdf_output
         self.trunk = nn.Sequential(
             nn.Linear(latent, hidden),
             nn.SiLU(),
@@ -55,14 +57,24 @@ class Generator(nn.Module):
         with torch.no_grad():
             nn.init.normal_(self.sdf_out.weight, std=0.002)
             nn.init.normal_(self.colour_out.weight, std=0.002)
-            sdf_target = torch.clamp(mean_sdf.reshape(-1), -0.97, 0.97)
-            self.sdf_out.bias.copy_(torch.atanh(sdf_target))
+            sdf_target = mean_sdf.reshape(-1)
+            if self.sdf_output == "tanh":
+                # tanh is bounded, so the bias must be the inverse-tanh of the
+                # mean field. This is the original behaviour.
+                self.sdf_out.bias.copy_(torch.atanh(torch.clamp(sdf_target, -0.97, 0.97)))
+            else:
+                # A linear head can represent the mean directly. The cat SDF
+                # is mostly positive and a tanh head saturates at +1, which
+                # makes the generator learn only the mean blob.
+                self.sdf_out.bias.copy_(sdf_target)
             colour_target = torch.clamp(mean_colour.reshape(-1), 0.02, 0.98)
             self.colour_out.bias.copy_(torch.logit(colour_target))
 
     def forward(self, z: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         hidden = self.trunk(z)
-        sdf = torch.tanh(self.sdf_out(self.sdf_basis(hidden)))
+        sdf = self.sdf_out(self.sdf_basis(hidden))
+        if self.sdf_output == "tanh":
+            sdf = torch.tanh(sdf)
         sdf = sdf.view(-1, 1, self.resolution, self.resolution, self.resolution)
         colour = torch.sigmoid(self.colour_out(self.colour_basis(hidden)))
         colour = colour.view(
@@ -136,8 +148,20 @@ def main() -> None:
     parser.add_argument("--hidden", type=int, default=192)
     parser.add_argument("--rank-sdf", type=int, default=32)
     parser.add_argument("--rank-colour", type=int, default=16)
+    parser.add_argument(
+        "--sdf-output",
+        choices=["tanh", "none"],
+        default="tanh",
+        help="none is better for the full-field SDF; tanh is the legacy head",
+    )
     parser.add_argument("--g-lr", type=float, default=2e-4)
     parser.add_argument("--d-lr", type=float, default=4e-4)
+    parser.add_argument(
+        "--moment-weight",
+        type=float,
+        default=0.0,
+        help="match per-voxel mean/variance; helps a plain GAN avoid the mean blob",
+    )
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--save-every", type=int, default=500)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
@@ -161,6 +185,7 @@ def main() -> None:
     colour_resolution = colour_data.shape[-1]
     mean_sdf = sdf_data.mean(dim=0)
     mean_colour = colour_data.mean(dim=0)
+    var_sdf = sdf_data.var(dim=0, unbiased=False)
 
     generator = Generator(
         latent=args.latent,
@@ -169,6 +194,7 @@ def main() -> None:
         rank_colour=args.rank_colour,
         resolution=resolution,
         colour_resolution=colour_resolution,
+        sdf_output=args.sdf_output,
     ).to(device)
     generator.initialise_mean(mean_sdf, mean_colour)
     critic = Critic().to(device)
@@ -214,6 +240,11 @@ def main() -> None:
         fake_sdf, fake_colour = generator(z)
         fake_logits = critic(fake_sdf, fake_colour)
         g_loss = bce(fake_logits, torch.ones_like(fake_logits))
+        moment_loss = F.mse_loss(fake_sdf.mean(dim=0), mean_sdf) + F.mse_loss(
+            fake_sdf.var(dim=0, unbiased=False), var_sdf
+        )
+        if args.moment_weight:
+            g_loss = g_loss + args.moment_weight * moment_loss
         opt_g.zero_grad(set_to_none=True)
         g_loss.backward()
         opt_g.step()
@@ -223,7 +254,7 @@ def main() -> None:
             print(
                 f"step {step}/{args.steps} "
                 f"d {d_loss.item():.3f} g {g_loss.item():.3f} "
-                f"{elapsed:.0f}s",
+                f"spread {moment_loss.item():.4f} {elapsed:.0f}s",
                 flush=True,
             )
 
@@ -238,6 +269,7 @@ def main() -> None:
                         "rank_colour": args.rank_colour,
                         "resolution": resolution,
                         "colour_resolution": colour_resolution,
+                        "sdf_output": args.sdf_output,
                     },
                 },
                 args.checkpoint,
@@ -253,6 +285,7 @@ def main() -> None:
                 "rank_colour": args.rank_colour,
                 "resolution": resolution,
                 "colour_resolution": colour_resolution,
+                "sdf_output": args.sdf_output,
             },
         },
         args.checkpoint,

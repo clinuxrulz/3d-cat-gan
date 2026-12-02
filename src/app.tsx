@@ -11,8 +11,8 @@ import { createCatView, type CatView } from "./render/cat-view";
 import { Orbit } from "./render/orbit";
 import { createViewport, type Viewport } from "./render/viewport";
 
-const MODEL_SPEC = "./models/catgan.json";
-const MODEL_BIN = "./models/catgan.bin";
+const MODEL_SPEC = "./models_merged_pca/catgan.json";
+const MODEL_BIN = "./models_merged_pca/catgan.bin";
 const SLIDER_COUNT = 8;
 
 interface Stats {
@@ -318,7 +318,7 @@ export function App() {
           <p class="muted">
             {progress() > 0
               ? `loading weights… ${Math.round(progress() * 100)}%`
-              : "looking for models/catgan.bin"}
+              : "looking for models_merged_pca/catgan.bin"}
           </p>
         </Show>
         <Show when={error() !== undefined}>

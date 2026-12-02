@@ -262,8 +262,12 @@ def build_volume(
 
     # Cat models from Poly Pizza often ship without a material colour. Give
     # those a deterministic tabby-ish palette instead of training on white.
+    # Objaverse GLBs usually put their colour in a baseColorTexture, which the
+    # tiny GLB reader deliberately does not decode; those arrive as one flat
+    # default grey, so treat a completely flat field the same way.
     mean_colour = point_colours.mean(axis=0)
-    if mean_colour.max() > 0.92 or mean_colour.max() < 0.08:
+    flat_colour = float(np.ptp(point_colours, axis=0).max()) < 1e-6
+    if mean_colour.max() > 0.92 or mean_colour.max() < 0.08 or flat_colour:
         point_colours = np.tile(palette_for(identifier), (len(point_colours), 1))
 
     if HAVE_SCIPY:

@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 *.pt
 .DS_Store
+data/cats64_extra.npz
+data/cats64_merged.npz
