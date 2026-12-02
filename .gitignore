@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.scratch/
+__pycache__/
+*.pyc
+*.pt
+.DS_Store
