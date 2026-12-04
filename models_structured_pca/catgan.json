@@ -1,0 +1,56 @@
+{
+  "format": "catgan-int8-v1",
+  "latent": 48,
+  "resolution": 64,
+  "colourResolution": 32,
+  "layers": [
+    {
+      "id": "trunk.0",
+      "in": 48,
+      "out": 128,
+      "activation": "relu",
+      "quantization": "int8"
+    },
+    {
+      "id": "trunk.1",
+      "in": 128,
+      "out": 128,
+      "activation": "relu",
+      "quantization": "int8"
+    },
+    {
+      "id": "sdf.basis",
+      "in": 128,
+      "out": 32,
+      "activation": "tanh",
+      "quantization": "int8"
+    },
+    {
+      "id": "sdf.out",
+      "in": 32,
+      "out": 262144,
+      "activation": "none",
+      "quantization": "int8"
+    },
+    {
+      "id": "colour.basis",
+      "in": 128,
+      "out": 16,
+      "activation": "tanh",
+      "quantization": "int8"
+    },
+    {
+      "id": "colour.out",
+      "in": 16,
+      "out": 98304,
+      "activation": "none",
+      "quantization": "int8"
+    }
+  ],
+  "sdfOutput": "none",
+  "colourOutput": "sigmoid",
+  "sdfScale": 1.0,
+  "training": {
+    "source": "training/checkpoints/catgan_structured_pca.pt"
+  }
+}
