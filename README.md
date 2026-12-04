@@ -49,12 +49,14 @@ generator does the obvious toy thing: it learns in **PCA coefficient space**.
 1. `training/prepare_data.py` turns each GLB into a normalised 64³ SDF
    (negative inside) and a 32³ RGB volume.
 2. `training/train_pca_gan.py` computes leading principal components of the
-   fields. The SDF uses 24 components and colour uses 10.
-3. A 128-dimensional latent goes through a two-layer ReLU MLP. Two small
-   `tanh` heads predict the SDF and colour coefficients.
-4. The PCA bases are frozen into the last two linear layers, so every sample is
-   a linear combination of real cat fields. A little adversarial critic trains
-   the coefficient distribution.
+   fields. The SDF uses 32 components and colour uses 16.
+3. The shipped generator is a softmax prototype network: each latent axis
+   weights one real cat, so the output is a convex combination of real cat
+   coefficients. Every sample is a blend of real cats, which is what works
+   when there are only about a hundred of them.
+4. The PCA bases are frozen into the last two linear layers, so the blend is
+   decoded exactly. `training/train_structured_pca.py` keeps the older
+   structured-latent GAN as an experiment.
 
 The result is exported as a deliberately boring int8 format
 (`catgan-int8-v1`): per-output scales and biases, then `int8` weights. The
@@ -131,17 +133,16 @@ that appear in both sets:
 ```sh
 pnpm merge:catalogs
 pnpm prepare:merged  # writes data/cats64_merged.npz
-pnpm train -- --data data/cats64_merged.npz \
-  --out public/models_merged_pca \
-  --checkpoint training/checkpoints/catgan_merged_pca.pt \
-  --activation relu --rank-sdf 32 --rank-colour 16 \
-  --warmup 1500 --steps 4000
+pnpm export:mixture -- --data data/cats64_merged.npz \
+  --out-json public/models_mixture/catgan.json \
+  --out-bin public/models_mixture/catgan.bin
 ```
 
-The current merged set has **107 baked cats in a 3.6 MB archive**. The
-PCA-coefficient GAN is still the one that produces recognisable cats; the
-107-cat checkpoint lives in `public/models_merged_pca/`. To inspect any
-checkpoint's samples as an occupancy sheet:
+The current merged set has **107 baked cats in a 3.6 MB archive**. The app
+ships the 107-prototype mixture in `public/models_mixture/`. The older
+structured-latent GAN is still trainable with `pnpm train:structured` and lives
+in `public/models_structured_pca/`. To inspect any GAN checkpoint's samples as
+an occupancy sheet:
 
 ```sh
 pnpm sample:full -- --checkpoint training/checkpoints/catgan_merged_pca.pt \

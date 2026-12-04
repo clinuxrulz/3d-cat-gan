@@ -17,10 +17,12 @@
     "prepare:extra": "python training/prepare_data.py --models training/cat_models_extra.json --glb-dir .scratch/cats_extra --out data/cats64_extra.npz",
     "prepare:merged": "python training/prepare_data.py --models training/cat_models_merged.json --glb-dir .scratch/cats_merged --out data/cats64_merged.npz",
     "train": "python training/train_pca_gan.py",
+    "train:structured": "python training/train_structured_pca.py",
     "train:full": "python training/train_gan.py",
     "train:colab": "python training/colab_train.py",
     "sample:full": "python training/sample_gan.py",
-    "export:checkpoint": "python training/export_checkpoint.py"
+    "export:checkpoint": "python training/export_checkpoint.py",
+    "export:mixture": "python training/export_mixture.py"
   },
   "dependencies": {
     "@random-mesh/rmsl": "1.17.0",

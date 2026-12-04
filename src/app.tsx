@@ -11,9 +11,8 @@ import { createCatView, type CatView } from "./render/cat-view";
 import { Orbit } from "./render/orbit";
 import { createViewport, type Viewport } from "./render/viewport";
 
-const MODEL_SPEC = "./models_merged_pca/catgan.json";
-const MODEL_BIN = "./models_merged_pca/catgan.bin";
-const TOTAL_DIMENSIONS = 128;
+const MODEL_SPEC = "./models_mixture/catgan.json";
+const MODEL_BIN = "./models_mixture/catgan.bin";
 
 interface Stats {
   triangles: number;
@@ -39,7 +38,7 @@ export function App() {
   const [ready, setReady] = createSignal(false);
   const [error, setError] = createSignal<string | undefined>();
   const [seed, setSeed] = createSignal(7);
-  const [latent, setLatent] = createSignal<Float32Array>(latentFromSeed(7, 128));
+  const [latent, setLatent] = createSignal<Float32Array>(latentFromSeed(7, 107));
   const [stats, setStats] = createSignal<Stats>(emptyStats);
   const [colour, setColour] = createSignal(true);
   const [autoRotate, setAutoRotate] = createSignal(true);
@@ -222,12 +221,14 @@ export function App() {
 
       <Show when={showAbout()}>
         <aside class="about panel">
-          <h2>A very small GAN</h2>
+          <h2>A very small cat model</h2>
           <p>
-            A 128-dimensional latent vector runs through a two-layer MLP, then
-            a learned low-rank basis expands it into a 64³ signed distance field
-            and a 32³ RGB field. A tiny adversarial critic trains the latent
-            distribution. Marching cubes turns the SDF into the surface you see.
+            Each latent slider weights one real cat prototype. A softmax turns
+            the weights into a convex combination of real cat coefficients, and
+            a frozen low-rank PCA basis expands that blend into a 64³ signed
+            distance field and a 32³ RGB field. Because every output is a blend
+            of real cats, there are no off-manifold blobs. Marching cubes turns
+            the SDF into the surface you see.
           </p>
           <p>
             The training set is a handful of CC0 / CC-BY low-poly cats from{" "}
@@ -275,7 +276,7 @@ export function App() {
             <span class="muted">{latent().length} total</span>
           </div>
           <div class={latentExpanded() ? "latent-body expanded" : "latent-body collapsed"}>
-            <For each={Array.from({ length: TOTAL_DIMENSIONS }, (_, i) => i)}>
+            <For each={Array.from({ length: latent().length }, (_, i) => i)}>
               {(index) => (
                 <label class="slider">
                   <span>{String(index + 1).padStart(3, "0")}</span>

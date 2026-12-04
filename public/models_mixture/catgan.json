@@ -1,0 +1,54 @@
+{
+  "format": "catgan-int8-v1",
+  "latent": 107,
+  "resolution": 64,
+  "colourResolution": 32,
+  "layers": [
+    {
+      "id": "trunk.0",
+      "in": 107,
+      "out": 107,
+      "activation": "softmax",
+      "quantization": "int8"
+    },
+    {
+      "id": "sdf.basis",
+      "in": 107,
+      "out": 32,
+      "activation": "none",
+      "quantization": "int8"
+    },
+    {
+      "id": "sdf.out",
+      "in": 32,
+      "out": 262144,
+      "activation": "none",
+      "quantization": "int8"
+    },
+    {
+      "id": "colour.basis",
+      "in": 107,
+      "out": 16,
+      "activation": "none",
+      "quantization": "int8"
+    },
+    {
+      "id": "colour.out",
+      "in": 16,
+      "out": 98304,
+      "activation": "none",
+      "quantization": "int8"
+    }
+  ],
+  "sdfOutput": "none",
+  "colourOutput": "sigmoid",
+  "sdfScale": 1.0,
+  "training": {
+    "method": "prototype-mixture",
+    "temperature": 7.0,
+    "prototypes": 107,
+    "rankSdf": 32,
+    "rankColour": 16,
+    "data": "/data/data/com.termux/files/home/GitHub/3d-cat-gan/data/cats64_merged.npz"
+  }
+}
