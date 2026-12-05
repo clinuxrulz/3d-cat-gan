@@ -33,8 +33,8 @@ pnpm typecheck
 - **new cat / roll** — sample a fresh Gaussian latent from a random seed.
 - **seed** — type a seed to get the same cat back.
 - **mutate** — nudge the current latent by a little Gaussian noise.
-- **latent sliders** — edit the most influential latent dimensions, or press
-  **show all** to expose every one.
+- **latent sliders** — press **latent** to open every latent dimension in a
+  scrollable panel, and **hide** to clear the view.
 - **colour field** — switch between the generated RGB field and clay.
 - **turntable** — toggle the slow auto-rotation.
 - **export .obj** — download the current mesh with vertex colours and normals.

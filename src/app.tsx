@@ -43,7 +43,7 @@ export function App() {
   const [colour, setColour] = createSignal(true);
   const [autoRotate, setAutoRotate] = createSignal(true);
   const [showAbout, setShowAbout] = createSignal(false);
-  const [showAllDims, setShowAllDims] = createSignal(false);
+  const [showLatent, setShowLatent] = createSignal(false);
 
   const build = (z: Float32Array, note = ""): void => {
     if (generator === undefined || catView === undefined) return;
@@ -108,17 +108,6 @@ export function App() {
 
   const allDimensions = (): number[] =>
     Array.from({ length: latent().length }, (_, index) => index);
-
-  const keyDimensions = (): number[] => {
-    const ranked = generator?.spec.influential ?? [];
-    const valid = Array.from(
-      new Set(ranked.filter((index) => index >= 0 && index < latent().length)),
-    );
-    return valid.length > 0 ? valid : allDimensions().slice(0, 8);
-  };
-
-  const visibleDimensions = (): number[] =>
-    showAllDims() ? allDimensions() : keyDimensions();
 
   const toggleColour = (): void => {
     const next = !colour();
@@ -257,8 +246,8 @@ export function App() {
             attribution live in the repository.
           </p>
           <p>
-            The default sliders are the latent axes that move the shape most;
-            press “show all” to expose the rest.
+            The latent vector panel starts hidden; press “latent” to edit every
+            axis in a scrollable list.
           </p>
           <p class="muted">
             Every seed is a different adventure. Some of them are cats.
@@ -283,49 +272,50 @@ export function App() {
           <button class="chip" onClick={mutate} disabled={!ready()}>
             mutate
           </button>
+          <button
+            class={["chip toggle", { on: showLatent() }]}
+            onClick={() => setShowLatent(!showLatent())}
+            disabled={!ready()}
+            title={
+              showLatent()
+                ? "hide the latent vector"
+                : "show every latent dimension"
+            }
+          >
+            {showLatent() ? "hide" : "latent"}
+          </button>
         </div>
 
-        <div class="latent">
-          <div class="latent-head">
-            <span>latent vector</span>
-            <button
-              class="chip ghost"
-              onClick={() => setShowAllDims(!showAllDims())}
-              title={
-                showAllDims()
-                  ? "hide the less influential dimensions"
-                  : "show every latent dimension"
-              }
-            >
-              {showAllDims() ? "hide extras" : `show all ${latent().length}`}
-            </button>
-            <span class="muted">
-              {showAllDims() ? `${latent().length} total` : `${keyDimensions().length} key`}
-            </span>
+        <Show when={showLatent()}>
+          <div class="latent">
+            <div class="latent-head">
+              <span>latent vector</span>
+              <span class="muted">{latent().length} dims</span>
+            </div>
+            <div class="latent-body">
+              <For each={allDimensions()}>
+                {(index) => (
+                  <label class="slider">
+                    <span>{String(index + 1).padStart(3, "0")}</span>
+                    <input
+                      type="range"
+                      min="-3"
+                      max="3"
+                      step="0.01"
+                      value={latent()[index] ?? 0}
+                      onInput={(event) =>
+                        setDimension(index, Number(event.currentTarget.value))
+                      }
+                    />
+                    <output>
+                      {(latent()[index] ?? 0).toFixed(2)}
+                    </output>
+                  </label>
+                )}
+              </For>
+            </div>
           </div>
-          <div class={showAllDims() ? "latent-body all" : "latent-body key"}>
-            <For each={visibleDimensions()}>
-              {(index) => (
-                <label class="slider">
-                  <span>{String(index + 1).padStart(3, "0")}</span>
-                  <input
-                    type="range"
-                    min="-3"
-                    max="3"
-                    step="0.01"
-                    value={latent()[index] ?? 0}
-                    onInput={(event) =>
-                      setDimension(index, Number(event.currentTarget.value))
-                    }
-                  />
-                  <output>
-                    {(latent()[index] ?? 0).toFixed(2)}
-                  </output>
-                </label>
-              )}
-            </For>
-          </div>
-        </div>
+        </Show>
 
         <div class="row wrap">
           <button
