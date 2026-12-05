@@ -18,8 +18,9 @@ pnpm install
 pnpm dev
 ```
 
-Open the printed local URL. The app loads `public/models/catgan.json` and
-`public/models/catgan.bin` (about 10 MB of int8 weights) and needs WebGL 2.
+Open the printed local URL. The app loads `public/models_mixture/catgan.json`
+and `public/models_mixture/catgan.bin` (about 16 MB of int8 weights) and needs
+WebGL 2.
 
 ```sh
 pnpm build      # production build in dist/
@@ -32,7 +33,8 @@ pnpm typecheck
 - **new cat / roll** — sample a fresh Gaussian latent from a random seed.
 - **seed** — type a seed to get the same cat back.
 - **mutate** — nudge the current latent by a little Gaussian noise.
-- **latent sliders** — edit the first eight of the 128 latent dimensions.
+- **latent sliders** — edit the most influential latent dimensions, or press
+  **show all** to expose every one.
 - **colour field** — switch between the generated RGB field and clay.
 - **turntable** — toggle the slow auto-rotation.
 - **export .obj** — download the current mesh with vertex colours and normals.
@@ -43,13 +45,15 @@ Drag to orbit, wheel or pinch to zoom.
 
 ### The generator
 
-Thirty training cats is far too few to learn 64³ voxels from scratch, so the
-generator does the obvious toy thing: it learns in **PCA coefficient space**.
+A hundred-odd training cats is far too few to learn 64³ voxels from scratch, so
+the generator does the obvious toy thing: it learns in **PCA coefficient space**.
 
 1. `training/prepare_data.py` turns each GLB into a normalised 64³ SDF
-   (negative inside) and a 32³ RGB volume.
+   (negative inside) and a 32³ RGB volume. Surface samples are rasterised onto
+   voxels with a half-voxel minimum distance, so `sdf < 0` matches the ray-parity
+   interior exactly instead of leaving thin models at zero.
 2. `training/train_pca_gan.py` computes leading principal components of the
-   fields. The SDF uses 32 components and colour uses 16.
+   fields. The shipped SDF basis uses 48 components and colour uses 16.
 3. The shipped generator is a softmax prototype network: each latent axis
    weights one real cat, so the output is a convex combination of real cat
    coefficients. Every sample is a blend of real cats, which is what works
@@ -57,6 +61,10 @@ generator does the obvious toy thing: it learns in **PCA coefficient space**.
 4. The PCA bases are frozen into the last two linear layers, so the blend is
    decoded exactly. `training/train_structured_pca.py` keeps the older
    structured-latent GAN as an experiment.
+
+The exporters rank latent axes by how much they move the decoded shape
+(`training/latent_influence.py`) and write the top eight into the manifest as
+`influential`; the UI shows those sliders first.
 
 The result is exported as a deliberately boring int8 format
 (`catgan-int8-v1`): per-output scales and biases, then `int8` weights. The
@@ -73,10 +81,13 @@ Lambert material (`src/render/cat-material.ts`).
 
 ### Why it looks like that
 
-A rank-24 model of thirty low-poly animals produces a chunky, occasionally
-lumpy quadruped with the odd shoulder growth or hole. That is the toy. The
-training set also contains a few lions, tigers and one robocat, so the model
-does not distinguish "cat" from "vaguely cat-shaped" very strictly.
+A rank-48 mixture of 107 low-poly felines produces a chunky, occasionally lumpy
+quadruped with the odd shoulder growth or hole. That is the toy. The training
+set also contains lions, tigers and one robocat, so the model does not
+distinguish "cat" from "vaguely cat-shaped" very strictly. Before the sampler
+fix, one bad axis leaked into every field and drew a diagonal sheet through the
+generated cats; the shipped model is checked on the far ends of the body
+diagonal, where real cats are uniformly empty.
 
 ## Training from scratch
 
@@ -89,7 +100,7 @@ pnpm train          # CPU train + export; about a minute on a modern phone
 
 `prepare:data` needs Python with NumPy; SciPy is optional (the script falls back
 to a NumPy distance transform). Training needs PyTorch CPU. The default command
-writes:
+trains the 30-cat MLP experiment and writes:
 
 - `public/models/catgan.json` — layer manifest and training metadata.
 - `public/models/catgan.bin` — the int8 browser checkpoint.
@@ -97,9 +108,13 @@ writes:
   by the app; useful for re-exporting or continued training, and ignored by
   `.gitignore` because it is large).
 
+The demo ships the merged prototype mixture instead; rebuild it with
+`pnpm export:mixture` (see below) or point `MODEL_SPEC` / `MODEL_BIN` in
+`src/app.tsx` at `public/models/`.
+
 ### More cats
 
-Thirty cats are enough for the PCA toy but not for a honest full-field
+The 30-cat archive is enough for the PCA toy but not for an honest full-field
 experiment. `training/fetch_models.py` builds a bigger catalog from two
 sources:
 
@@ -138,11 +153,20 @@ pnpm export:mixture -- --data data/cats64_merged.npz \
   --out-bin public/models_mixture/catgan.bin
 ```
 
-The current merged set has **107 baked cats in a 3.6 MB archive**. The app
-ships the 107-prototype mixture in `public/models_mixture/`. The older
-structured-latent GAN is still trainable with `pnpm train:structured` and lives
-in `public/models_structured_pca/`. To inspect any GAN checkpoint's samples as
-an occupancy sheet:
+The current merged set has **107 baked cats in a 3.7 MB archive**. The app
+ships the 107-prototype mixture in `public/models_mixture/`, exported at SDF
+rank 48, colour rank 16 and mixture temperature 8. To rebuild that exact file:
+
+```sh
+pnpm export:mixture -- --data data/cats64_merged.npz \
+  --out-json public/models_mixture/catgan.json \
+  --out-bin public/models_mixture/catgan.bin \
+  --rank-sdf 48 --temperature 8
+```
+
+The older structured-latent GAN is still trainable with `pnpm train:structured`
+and lives in `public/models_structured_pca/`. To inspect any GAN checkpoint's
+samples as an occupancy sheet:
 
 ```sh
 pnpm sample:full -- --checkpoint training/checkpoints/catgan_merged_pca.pt \
@@ -176,7 +200,7 @@ pnpm export:checkpoint -- --checkpoint ... --out-json ... --out-bin ...
 ```
 
 To use a different checkpoint, point `MODEL_SPEC` / `MODEL_BIN` in
-`src/app.tsx` at it, or replace the files in `public/models/`.
+`src/app.tsx` at it, or replace the files in `public/models_mixture/`.
 
 ## Repository layout
 
@@ -193,26 +217,29 @@ training/
   fetch_models.py          Poly Pizza / Objaverse catalog + downloader
   merge_catalogs.py        curated extra + Objaverse catalog merge
   train_pca_gan.py         the PCA-coefficient GAN used by the app
+  latent_influence.py      ranks latent axes for the UI sliders
+  export_mixture.py        prototype-mixture exporter
   train_gan.py             full-field GAN experiment
   sample_gan.py            checkpoint → occupancy contact sheet
   export_checkpoint.py     int8 manifest/binary writer
   colab_train.py           one-shot prepare + train script
   cat_models.json          the model list with licences
 data/
-  cats64.npz               derived training archive
+  cats64.npz               derived 30-cat training archive
+  cats64_merged.npz        derived 107-cat training archive
   ATTRIBUTION.md           per-model credit
-public/models/             browser checkpoint
+public/models_mixture/     shipped browser checkpoint
 ```
 
 ## Dataset and licences
 
 The original training models come from [Poly Pizza](https://poly.pizza): 27
 under CC BY 3.0 and 3 under CC0. See [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md)
-for the full per-model list, authors and source links. The optional extra sets
-come from Poly Pizza and [Objaverse](https://objaverse.allenai.org/); the
-downloader writes their per-model licences and authors to
-[`training/ATTRIBUTION_extra.md`](training/ATTRIBUTION_extra.md). The original
-`.glb` files are not redistributed; `data/cats64.npz` contains derived
+for the full per-model list, authors and source links. The shipped 107-cat model
+also uses the merged Poly Pizza / [Objaverse](https://objaverse.allenai.org/)
+set; its per-model licences and authors are in
+[`training/ATTRIBUTION_merged.md`](training/ATTRIBUTION_merged.md). The original
+`.glb` files are not redistributed; `data/cats64*.npz` contain derived
 signed-distance and colour volumes.
 
 ## Verification note

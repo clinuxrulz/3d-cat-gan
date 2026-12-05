@@ -43,7 +43,7 @@ export function App() {
   const [colour, setColour] = createSignal(true);
   const [autoRotate, setAutoRotate] = createSignal(true);
   const [showAbout, setShowAbout] = createSignal(false);
-  const [latentExpanded, setLatentExpanded] = createSignal(false);
+  const [showAllDims, setShowAllDims] = createSignal(false);
 
   const build = (z: Float32Array, note = ""): void => {
     if (generator === undefined || catView === undefined) return;
@@ -105,6 +105,20 @@ export function App() {
     setLatent(z);
     build(z, `latent[${index}] = ${value.toFixed(2)}`);
   };
+
+  const allDimensions = (): number[] =>
+    Array.from({ length: latent().length }, (_, index) => index);
+
+  const keyDimensions = (): number[] => {
+    const ranked = generator?.spec.influential ?? [];
+    const valid = Array.from(
+      new Set(ranked.filter((index) => index >= 0 && index < latent().length)),
+    );
+    return valid.length > 0 ? valid : allDimensions().slice(0, 8);
+  };
+
+  const visibleDimensions = (): number[] =>
+    showAllDims() ? allDimensions() : keyDimensions();
 
   const toggleColour = (): void => {
     const next = !colour();
@@ -225,18 +239,26 @@ export function App() {
           <p>
             Each latent slider weights one real cat prototype. A softmax turns
             the weights into a convex combination of real cat coefficients, and
-            a frozen low-rank PCA basis expands that blend into a 64³ signed
+            a frozen rank-48 PCA basis expands that blend into a 64³ signed
             distance field and a 32³ RGB field. Because every output is a blend
             of real cats, there are no off-manifold blobs. Marching cubes turns
             the SDF into the surface you see.
           </p>
           <p>
-            The training set is a handful of CC0 / CC-BY low-poly cats from{" "}
+            The training set is 107 CC0 / CC-BY low-poly felines from{" "}
             <a href="https://poly.pizza" target="_blank" rel="noreferrer">
               Poly Pizza
+            </a>{" "}
+            and{" "}
+            <a href="https://objaverse.allenai.org/" target="_blank" rel="noreferrer">
+              Objaverse
             </a>
             , voxelised to signed distance fields. The training scripts and
             attribution live in the repository.
+          </p>
+          <p>
+            The default sliders are the latent axes that move the shape most;
+            press “show all” to expose the rest.
           </p>
           <p class="muted">
             Every seed is a different adventure. Some of them are cats.
@@ -268,15 +290,21 @@ export function App() {
             <span>latent vector</span>
             <button
               class="chip ghost"
-              onClick={() => setLatentExpanded(!latentExpanded())}
-              title="expand/collapse all 128 dimensions"
+              onClick={() => setShowAllDims(!showAllDims())}
+              title={
+                showAllDims()
+                  ? "hide the less influential dimensions"
+                  : "show every latent dimension"
+              }
             >
-              {latentExpanded() ? "⌄ collapse" : "⌄ expand"}
+              {showAllDims() ? "hide extras" : `show all ${latent().length}`}
             </button>
-            <span class="muted">{latent().length} total</span>
+            <span class="muted">
+              {showAllDims() ? `${latent().length} total` : `${keyDimensions().length} key`}
+            </span>
           </div>
-          <div class={latentExpanded() ? "latent-body expanded" : "latent-body collapsed"}>
-            <For each={Array.from({ length: latent().length }, (_, i) => i)}>
+          <div class={showAllDims() ? "latent-body all" : "latent-body key"}>
+            <For each={visibleDimensions()}>
               {(index) => (
                 <label class="slider">
                   <span>{String(index + 1).padStart(3, "0")}</span>
@@ -331,13 +359,13 @@ export function App() {
           <p class="muted">
             {progress() > 0
               ? `loading weights… ${Math.round(progress() * 100)}%`
-              : "looking for models_merged_pca/catgan.bin"}
+              : "loading models_mixture/catgan.bin"}
           </p>
         </Show>
         <Show when={error() !== undefined}>
           <p class="error">
-            {error()} — run <code>pnpm train</code> or copy a checkpoint into{" "}
-            <code>public/models/</code>.
+            {error()} — run <code>pnpm export:mixture</code> or copy a
+            checkpoint into <code>public/models_mixture/</code>.
           </p>
         </Show>
         <div class="stats">

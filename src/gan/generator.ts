@@ -47,6 +47,8 @@ export interface ModelSpec {
   colourOutput: "sigmoid" | "none";
   /** Multiplies the SDF channel before marching cubes, for tuning. */
   sdfScale?: number;
+  /** Latent axes that move the decoded shape most, best first. */
+  influential?: number[];
   trie?: TrieSpec;
   training?: Record<string, unknown>;
 }

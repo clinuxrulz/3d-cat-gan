@@ -82,6 +82,19 @@ def _pack_layer(
     return spec, bytes(blob)
 
 
+def _influential_indices(model: torch.nn.Module, top: int = 8) -> list[int]:
+    """Best-effort UI hint; full-field generators may not support it."""
+
+    try:
+        from latent_influence import mlp_influence, top_indices
+
+        basis = model.sdf_out.weight.detach().cpu().numpy().T
+        values = mlp_influence(model, basis, count=32)
+        return top_indices(values, min(top, model.latent))
+    except Exception:  # noqa: BLE001 - the hint is optional
+        return []
+
+
 def write_checkpoint(
     model: torch.nn.Module,
     json_path: Path,
@@ -107,6 +120,9 @@ def write_checkpoint(
         "sdfScale": 1.0,
         "training": training or {},
     }
+    influential = _influential_indices(model)
+    if influential:
+        spec["influential"] = influential
 
     json_path.parent.mkdir(parents=True, exist_ok=True)
     binary_path.parent.mkdir(parents=True, exist_ok=True)

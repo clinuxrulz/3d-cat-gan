@@ -32,6 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
+from latent_influence import mixture_influence, top_indices
 from train_pca_gan import load_coefficients
 
 FORMAT = "catgan-int8-v1"
@@ -81,9 +82,15 @@ def main() -> None:
         type=Path,
         default=root / "public" / "models_mixture" / "catgan.bin",
     )
-    parser.add_argument("--rank-sdf", type=int, default=32)
+    parser.add_argument("--rank-sdf", type=int, default=48)
     parser.add_argument("--rank-colour", type=int, default=16)
-    parser.add_argument("--temperature", type=float, default=7.0)
+    parser.add_argument("--temperature", type=float, default=8.0)
+    parser.add_argument(
+        "--influential-count",
+        type=int,
+        default=8,
+        help="how many high-impact latent sliders to mark for the UI",
+    )
     parser.add_argument(
         "--max-prototypes",
         type=int,
@@ -141,6 +148,9 @@ def main() -> None:
         layers.append(spec)
         binary += blob
 
+    influence = mixture_influence(sdf_coeff, sdf_basis, temperature)
+    influential = top_indices(influence, min(args.influential_count, num_cats))
+
     manifest = {
         "format": FORMAT,
         "latent": int(num_cats),
@@ -150,6 +160,7 @@ def main() -> None:
         "sdfOutput": "none",
         "colourOutput": "sigmoid",
         "sdfScale": 1.0,
+        "influential": influential,
         "training": {
             "method": "prototype-mixture",
             "temperature": temperature,

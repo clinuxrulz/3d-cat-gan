@@ -81,7 +81,11 @@ def sample_surface(
         mask = subdivisions == n
         selected = tris[mask]
         bary = barycentric_grid(int(n))
-        points = np.einsum("kj,tij->tki", bary, selected)
+        # selected is (triangle, vertex, coordinate). Contract the barycentric
+        # weights with the *vertex* axis; the old "kj,tij->tki" contracted the
+        # coordinate axis and produced garbage points (and the body-diagonal
+        # spike in every SDF).
+        points = np.einsum("kv,tvc->tkc", bary, selected)
         point_batches.append(points.reshape(-1, 3))
         colour_batches.append(np.repeat(colours[mask], len(bary), axis=0))
     return np.concatenate(point_batches, axis=0), np.concatenate(colour_batches, axis=0)
@@ -257,6 +261,12 @@ def build_volume(
         raise ValueError(f"implausible interior fraction {inside_fraction:.3f}")
 
     distance = distance_numpy(surface, spacing)
+    # Sampled surface voxels have distance 0, so the sign of the field is
+    # undefined there.  That matters for thin meshes (leaves, reliefs, thin
+    # statues) whose whole interior is within one voxel of the surface: they
+    # would be stored as 0 and count as empty.  Give every voxel a half-voxel
+    # minimum distance so `sdf < 0` matches the ray-parity interior exactly.
+    distance = np.maximum(distance, spacing * 0.5)
     signed = np.where(filled, -distance, distance)
     signed = np.clip(signed / SDF_RANGE, -1.0, 1.0)
 
