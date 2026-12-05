@@ -14,13 +14,13 @@
     {
       "id": "sdf.basis",
       "in": 107,
-      "out": 32,
+      "out": 48,
       "activation": "none",
       "quantization": "int8"
     },
     {
       "id": "sdf.out",
-      "in": 32,
+      "in": 48,
       "out": 262144,
       "activation": "none",
       "quantization": "int8"
@@ -43,12 +43,22 @@
   "sdfOutput": "none",
   "colourOutput": "sigmoid",
   "sdfScale": 1.0,
+  "influential": [
+    78,
+    41,
+    40,
+    58,
+    104,
+    45,
+    18,
+    106
+  ],
   "training": {
     "method": "prototype-mixture",
-    "temperature": 7.0,
+    "temperature": 8.0,
     "prototypes": 107,
-    "rankSdf": 32,
+    "rankSdf": 48,
     "rankColour": 16,
-    "data": "/data/data/com.termux/files/home/GitHub/3d-cat-gan/data/cats64_merged.npz"
+    "data": "data/cats64_merged.npz"
   }
 }
